@@ -153,11 +153,16 @@
   /* ---------- Reproductor: el mismo de la RadioTV, sincronizado ---------- */
   const tv = $("tv");
   const base = `${TV}/pip.html?room=${encodeURIComponent(SALA)}&frame=1`;
-  let volumen0 = Math.max(0, Math.min(100, parseInt(localStorage.getItem("xf-vol-" + SALA) || "80", 10) || 80));
+  // Volumen guardado (0 también vale: es silencio).
+  function volumenGuardado() {
+    const n = parseInt(localStorage.getItem("xf-vol-" + SALA), 10);
+    return Number.isFinite(n) ? Math.max(0, Math.min(100, n)) : 80;
+  }
+  let volumen0 = volumenGuardado();
   tv.src = `${base}&audio=0&volume=${volumen0}`;
 
   let sonido = false;
-  let volumen = Math.max(0, Math.min(100, parseInt(localStorage.getItem("xf-vol-" + SALA) || "80", 10) || 80));
+  let volumen = volumen0;
 
   // Sonido y volumen se envían al reproductor sin recargarlo (sigue en vivo).
   function enviarAudio() {
