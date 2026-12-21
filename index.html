@@ -1,4 +1,3 @@
-
 <!DOCTYPE html>
 <html lang="es">
 <head>
@@ -158,23 +157,32 @@
   const params = new URLSearchParams(location.search);
   const SALA = String(params.get("sala") || "lasvegas").toLowerCase().replace(/[^a-z0-9_-]/g, "");
   const $ = (id) => document.getElementById(id);
+  const TV = "https://tv.recstreamlive.com"; // servidor de la RadioTV
 
   if (params.get("logo") && /^https:\/\//.test(params.get("logo"))) $("logo").src = params.get("logo");
   $("left-title").textContent = SALA.toUpperCase();
 
   /* ---------- Reproductor: el mismo de la RadioTV, sincronizado ---------- */
   const tv = $("tv");
-  tv.src = `/pip.html?room=${encodeURIComponent(SALA)}&frame=1&audio=0`;
+  const base = `${TV}/pip.html?room=${encodeURIComponent(SALA)}&frame=1`;
+  tv.src = `${base}&audio=0`;
 
   let sonido = false;
   let volumen = Math.max(0, Math.min(100, parseInt(localStorage.getItem("xf-vol-" + SALA) || "80", 10) || 80));
 
+  // Desde GitHub el reproductor está en otro dominio: el sonido y el volumen
+  // se aplican recargando el reproductor con audio=1&volume=N (sigue sincronizado).
+  let ultimoAudio = "0|0", esperaAudio = null;
   function enviarAudio() {
-    try {
-      tv.contentWindow?.postMessage({ type: "recstream-pip-settings", audioEnabled: sonido && volumen > 0, volume: volumen }, location.origin);
-    } catch (_) {}
+    clearTimeout(esperaAudio);
+    esperaAudio = setTimeout(() => {
+      const on = sonido && volumen > 0;
+      const clave = on ? "1|" + volumen : "0|0";
+      if (clave === ultimoAudio) return;
+      ultimoAudio = clave;
+      tv.src = on ? `${base}&audio=1&volume=${volumen}` : `${base}&audio=0`;
+    }, 500);
   }
-  tv.addEventListener("load", () => setTimeout(enviarAudio, 800));
 
   function pintarSonido() {
     const b = $("btn-sonido");
@@ -204,7 +212,8 @@
     pintarSonido();
     enviarAudio();
   });
-  $("vol").addEventListener("input", (e) => ponerVolumen(e.target.value));
+  $("vol").addEventListener("input", (e) => { volumen = Math.round(e.target.value); $("vol-valor").textContent = volumen + "%"; });
+  $("vol").addEventListener("change", (e) => ponerVolumen(e.target.value));
   $("btn-mas").addEventListener("click", () => ponerVolumen(volumen + 10));
   $("btn-menos").addEventListener("click", () => ponerVolumen(volumen - 10));
 
@@ -240,7 +249,7 @@
       else await document.exitFullscreen();
     } catch (_) { avisar("Pantalla completa no disponible"); }
   });
-  $("btn-abrir").addEventListener("click", () => window.open(`/live/${encodeURIComponent(SALA)}`, "_blank", "noopener"));
+  $("btn-abrir").addEventListener("click", () => window.open(`${TV}/live/${encodeURIComponent(SALA)}`, "_blank", "noopener"));
 
   /* ---------- Estado de la sala ---------- */
   function ponerEstado(texto, vivo) {
@@ -252,7 +261,7 @@
 
   async function actualizarSala() {
     try {
-      const r = await fetch(`/api/room/${SALA}`, { cache: "no-store" });
+      const r = await fetch(`${TV}/api/room/${SALA}`, { cache: "no-store" });
       if (!r.ok) return;
       const sala = await r.json();
       if (sala.name) $("titulo-tv").textContent = sala.name;
@@ -267,7 +276,7 @@
 
   async function actualizarEstado() {
     try {
-      const r = await fetch(`/api/status/${SALA}`, { cache: "no-store" });
+      const r = await fetch(`${TV}/api/status/${SALA}`, { cache: "no-store" });
       if (!r.ok) throw 0;
       const d = await r.json();
       const st = d.studio || {};
@@ -313,9 +322,9 @@
   async function latido() {
     if (document.hidden) return;
     try {
-      const r = await fetch(`/api/viewers/${SALA}`, {
+      const r = await fetch(`${TV}/api/viewers/${SALA}`, {
         method: "POST", cache: "no-store",
-        headers: { "Content-Type": "application/json" },
+        headers: { "Content-Type": "text/plain" }, // evita el bloqueo CORS
         body: JSON.stringify({ sessionId })
       });
       if (r.ok) pintarEspectadores(await r.json());
@@ -323,7 +332,7 @@
   }
   async function verEspectadores() {
     try {
-      const r = await fetch(`/api/viewers/${SALA}`, { cache: "no-store" });
+      const r = await fetch(`${TV}/api/viewers/${SALA}`, { cache: "no-store" });
       if (r.ok) pintarEspectadores(await r.json());
     } catch (_) {}
   }
