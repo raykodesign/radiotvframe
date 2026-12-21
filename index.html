@@ -170,25 +170,27 @@
   let sonido = false;
   let volumen = Math.max(0, Math.min(100, parseInt(localStorage.getItem("xf-vol-" + SALA) || "80", 10) || 80));
 
-  // Desde GitHub el reproductor está en otro dominio: el sonido y el volumen
-  // se aplican recargando el reproductor con audio=1&volume=N (sigue sincronizado).
-  let ultimoAudio = "0|0", esperaAudio = null;
+  // Sonido y volumen se envían al reproductor sin recargarlo (sigue en vivo).
   function enviarAudio() {
-    clearTimeout(esperaAudio);
-    esperaAudio = setTimeout(() => {
-      const on = sonido && volumen > 0;
-      const clave = on ? "1|" + volumen : "0|0";
-      if (clave === ultimoAudio) return;
-      ultimoAudio = clave;
-      tv.src = on ? `${base}&audio=1&volume=${volumen}` : `${base}&audio=0`;
-    }, 500);
+    try {
+      tv.contentWindow?.postMessage({ type: "recstream-pip-settings", audioEnabled: sonido && volumen > 0, volume: volumen }, TV);
+    } catch (_) {}
   }
+  tv.addEventListener("load", () => setTimeout(enviarAudio, 800));
+
+  // Si el navegador frena el sonido al cambiar de canción, el reproductor lo avisa.
+  let pideToque = false;
+  window.addEventListener("message", (e) => {
+    if (e.origin !== TV || e.data?.type !== "recstream-pip-audio") return;
+    pideToque = Boolean(e.data.bloqueado);
+    pintarSonido();
+  });
 
   function pintarSonido() {
     const b = $("btn-sonido");
     b.classList.toggle("activo", sonido);
     b.setAttribute("aria-pressed", String(sonido));
-    $("txt-sonido").textContent = sonido ? "Sonido activo" : "Activar sonido";
+    $("txt-sonido").textContent = !sonido ? "Activar sonido" : (pideToque ? "Toca el video" : "Sonido activo");
     b.title = sonido ? "Silenciar" : "Activar sonido";
     $("ico-sonido").innerHTML = sonido
       ? '<path d="M11 5 6 9H2v6h4l5 4V5z"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M19 5a10 10 0 0 1 0 14"/>'
@@ -212,8 +214,7 @@
     pintarSonido();
     enviarAudio();
   });
-  $("vol").addEventListener("input", (e) => { volumen = Math.round(e.target.value); $("vol-valor").textContent = volumen + "%"; });
-  $("vol").addEventListener("change", (e) => ponerVolumen(e.target.value));
+  $("vol").addEventListener("input", (e) => ponerVolumen(e.target.value));
   $("btn-mas").addEventListener("click", () => ponerVolumen(volumen + 10));
   $("btn-menos").addEventListener("click", () => ponerVolumen(volumen - 10));
 
