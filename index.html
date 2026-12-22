@@ -28,7 +28,7 @@
     @keyframes livePulse{0%,100%{opacity:1;transform:scale(1)}50%{opacity:.5;transform:scale(.75)}}
 
     /* ---------- Barra superior ---------- */
-    .barra{position:absolute;z-index:50;top:0;left:0;width:1303px;height:120px;padding:62px 24px 0;display:flex;align-items:center;justify-content:space-between}
+    .barra{position:absolute;z-index:50;top:0;left:0;width:1303px;height:125px;padding:62px 24px 0;display:flex;align-items:center;justify-content:space-between}
     .grupo{display:flex;align-items:center;gap:8px;min-width:0}
     .top-chip{height:30px;display:inline-flex;align-items:center;gap:7px;padding:0 11px;border-radius:9px;background:rgba(15,23,42,.84);border:1px solid rgba(148,163,184,.22);color:#cbd5e1;font-size:10px;font-weight:800;white-space:nowrap;backdrop-filter:blur(8px)}
     .top-chip strong{color:#fff;font-size:10px;font-weight:900}
@@ -48,6 +48,36 @@
     .vol-paso svg{width:13px;height:13px}
 
     #btn-brillo .nivel{min-width:28px;text-align:left}
+
+    /* ---------- Modo fiesta: discoteca sobre fondo negro, luces al ritmo ---------- */
+    #btn-fiesta{width:30px;min-width:30px;padding:0;border-radius:50%}
+    #btn-fiesta.activo{color:#fff;border-color:transparent;background:conic-gradient(from 0deg,#ff1f8f,#ffd000,#00ff9c,#00b7ff,#9b3dff,#ff1f8f);animation:fGira 3s linear infinite}
+    #btn-fiesta.activo svg{animation:fGira 3s linear infinite reverse}
+    .fiesta{position:fixed;inset:0;z-index:6;overflow:hidden;pointer-events:none;background:#000;opacity:0;visibility:hidden;transition:opacity .6s ease,visibility 0s linear .6s}
+    body.en-fiesta .fiesta{opacity:1;visibility:visible;transition:opacity .6s ease}
+    body:not(.en-fiesta) .fiesta *{animation-play-state:paused!important}
+    .fiesta i{position:absolute;display:block}
+    @keyframes fGira{to{transform:rotate(360deg)}}
+    /* Destello de pantalla completa (parpadeo tipo pantalla LED) */
+    .f-flash{inset:0;opacity:0;background:var(--flash,#fff)}
+    .f-flash.prendido{opacity:1}
+    /* Blanco y negro: solo destellos blancos sobre negro */
+    body.fiesta-blanco #btn-fiesta.activo{background:#fff;color:#000;border-color:#fff;animation:fParpadeoBoton var(--periodo,.5s) steps(1) infinite}
+    body.fiesta-blanco #btn-fiesta.activo svg{animation:none}
+    @keyframes fParpadeoBoton{50%{background:#000;color:#fff}}
+    /* Con las luces prendidas la barra de arriba casi no se ve; al pasar el mouse vuelve */
+    .barra .grupo>*{transition:opacity .3s ease}
+    body.en-fiesta .barra .grupo>*{opacity:.15}
+    body.en-fiesta .barra:hover .grupo>*{opacity:1}
+    /* Botón del ritmo: aparece solo con la fiesta encendida */
+    #btn-ritmo{display:none;min-width:62px}
+    body.en-fiesta #btn-ritmo{display:inline-flex}
+    #btn-ritmo .barras{display:inline-flex;align-items:flex-end;gap:2px;height:12px}
+    #btn-ritmo .barras b{width:3px;background:currentColor;border-radius:1px;opacity:.3}
+    #btn-ritmo .barras b:nth-child(1){height:5px}#btn-ritmo .barras b:nth-child(2){height:8px}#btn-ritmo .barras b:nth-child(3){height:12px}
+    #btn-ritmo[data-ritmo="0"] .barras b:nth-child(1),
+    #btn-ritmo[data-ritmo="1"] .barras b:nth-child(-n+2),
+    #btn-ritmo[data-ritmo="2"] .barras b{opacity:1}
 
     /* ---------- Panel izquierdo ---------- */
     .izquierda{position:absolute;z-index:3;top:121px;left:40px;width:229px;height:408px;pointer-events:none}
@@ -78,6 +108,7 @@
 </head>
 <body>
   <div class="capa-oscura" aria-hidden="true"></div>
+  <div class="fiesta" id="fiesta" aria-hidden="true"><i class="f-flash"></i></div>
 
   <div class="xat-stage">
     <header class="barra">
@@ -107,6 +138,13 @@
         <button class="tool-btn" id="btn-brillo" type="button" title="Oscurecer el fondo" aria-label="Oscurecer el fondo">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>
           <span class="nivel" id="brillo-nivel">0%</span>
+        </button>
+
+        <button class="tool-btn" id="btn-fiesta" type="button" title="Luces de fiesta" aria-label="Luces de fiesta" aria-pressed="false">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="13" r="7"/><path d="M5 13h14M12 6c-2.5 2-2.5 12 0 14M12 6c2.5 2 2.5 12 0 14M6.5 9.5h11M6.5 16.5h11M12 2v4"/></svg>
+        </button>
+        <button class="tool-btn" id="btn-ritmo" type="button" data-ritmo="1" title="Velocidad de las luces" aria-label="Velocidad de las luces">
+          <span class="barras" aria-hidden="true"><b></b><b></b><b></b></span><span id="ritmo-texto">Medio</span>
         </button>
 
 
@@ -231,6 +269,69 @@
     aplicarBrillo();
     avisar(niveles[nivel] === 0 ? "Fondo normal" : `Fondo ${niveles[nivel]}% oscuro`);
   });
+
+  /* ---------- Fiesta: 1.er clic colores, 2.º clic blanco y negro, 3.er clic apagado ---------- */
+  // Tres ritmos. El más rápido llega a 3 destellos por segundo (límite seguro para la vista).
+  const RITMOS = [{ nombre: "Lento", porSeg: 1 }, { nombre: "Medio", porSeg: 2 }, { nombre: "Rápido", porSeg: 3 }];
+  const MODOS = ["apagado", "color", "blanco"];
+  const DESTELLOS = ["#ff0040", "#00ff4c", "#0066ff", "#ffe600", "#ff00e6", "#00f0ff", "#ff7a00", "#8a00ff"];
+  const fiesta = $("fiesta");
+  const raiz = document.documentElement.style;
+  let modo = MODOS.includes(localStorage.getItem("xf-fiesta-" + SALA)) ? localStorage.getItem("xf-fiesta-" + SALA) : "apagado";
+  let ritmo = Math.max(0, Math.min(2, parseInt(localStorage.getItem("xf-ritmo-" + SALA) ?? "1", 10) || 0));
+  const flash = fiesta.querySelector(".f-flash");
+  let golpeTimer = 0, golpe = 0, destello = 0, flashTimer = 0, periodoActual = 500;
+
+  function latirFiesta() {
+    golpe++;
+    if (modo === "color") {
+      destello = (destello + 1) % DESTELLOS.length;
+      raiz.setProperty("--flash", DESTELLOS[destello]);
+    } else {
+      raiz.setProperty("--flash", "#ffffff");
+    }
+    flash.classList.add("prendido");
+    clearTimeout(flashTimer);
+    // Colores: pasa de un color a otro sin negro. Blanco: prendido la mitad del tiempo y negro la otra mitad.
+    if (modo === "blanco") flashTimer = setTimeout(() => flash.classList.remove("prendido"), periodoActual / 2);
+  }
+  function arrancarRitmo() {
+    clearInterval(golpeTimer);
+    clearTimeout(flashTimer);
+    flash.classList.remove("prendido");
+    if (modo === "apagado") return;
+    const periodo = 1000 / RITMOS[ritmo].porSeg;
+    periodoActual = periodo;
+    raiz.setProperty("--dur", Math.round(periodo) + "ms");
+    raiz.setProperty("--periodo", Math.round(periodo * 2) + "ms");
+    golpeTimer = setInterval(latirFiesta, periodo);
+    latirFiesta();
+  }
+  function pintarFiesta() {
+    const on = modo !== "apagado";
+    document.body.classList.toggle("en-fiesta", on);
+    document.body.classList.toggle("fiesta-blanco", modo === "blanco");
+    $("btn-fiesta").classList.toggle("activo", on);
+    $("btn-fiesta").setAttribute("aria-pressed", String(on));
+    $("btn-fiesta").title = modo === "apagado" ? "Luces de fiesta" : modo === "color" ? "Cambiar a blanco y negro" : "Apagar las luces";
+    $("btn-fiesta").setAttribute("aria-label", $("btn-fiesta").title);
+    $("btn-ritmo").dataset.ritmo = String(ritmo);
+    $("ritmo-texto").textContent = RITMOS[ritmo].nombre;
+    localStorage.setItem("xf-fiesta-" + SALA, modo);
+    localStorage.setItem("xf-ritmo-" + SALA, String(ritmo));
+    arrancarRitmo();
+  }
+  $("btn-fiesta").addEventListener("click", () => {
+    modo = MODOS[(MODOS.indexOf(modo) + 1) % MODOS.length];
+    pintarFiesta();
+    avisar(modo === "color" ? "Luces de colores" : modo === "blanco" ? "Luces blanco y negro" : "Luces apagadas");
+  });
+  $("btn-ritmo").addEventListener("click", () => {
+    ritmo = (ritmo + 1) % RITMOS.length;
+    pintarFiesta();
+    avisar("Ritmo " + RITMOS[ritmo].nombre.toLowerCase());
+  });
+  pintarFiesta();
 
   let avisoTimer = 0;
   function avisar(t) {
